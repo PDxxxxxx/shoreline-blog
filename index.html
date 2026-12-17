@@ -145,8 +145,9 @@ section.block{padding:64px 0}
 /* ============ 文章卡片 ============ */
 .grid-posts{display:grid;grid-template-columns:repeat(2,1fr);gap:26px}
 .post-card{
+  display:block;text-decoration:none;color:inherit;
   background:var(--paper);border:2.5px solid var(--ink);border-radius:24px;padding:26px;
-  box-shadow:var(--shadow);cursor:pointer;transition:.22s;position:relative;overflow:hidden;
+  box-shadow:var(--shadow);transition:.22s;position:relative;overflow:hidden;
 }
 .post-card:hover{transform:translate(-3px,-3px);box-shadow:9px 9px 0 rgba(38,57,71,.14)}
 .post-card::before{
@@ -166,6 +167,7 @@ section.block{padding:64px 0}
 /* ============ 项目卡片 ============ */
 .grid-projects{display:grid;grid-template-columns:repeat(2,1fr);gap:26px}
 .project-card{
+  display:block;text-decoration:none;color:inherit;
   background:var(--paper);border:2.5px solid var(--ink);border-radius:24px;padding:26px;
   box-shadow:var(--shadow);transition:.22s;
 }
@@ -179,7 +181,6 @@ section.block{padding:64px 0}
 .project-card p{color:var(--muted);font-size:15px;margin-bottom:16px}
 .stack{display:flex;flex-wrap:wrap;gap:8px}
 .stack span{font-size:12px;font-weight:500;color:var(--ink);background:var(--bg);border:1.5px solid var(--teal-2);padding:4px 11px;border-radius:8px}
-.project-card{cursor:pointer}
 
 /* ============ 项目详情（图片 / 视频） ============ */
 .project-detail{max-width:860px;margin:0 auto;padding:52px 24px 80px}
@@ -675,7 +676,7 @@ function renderLost(){
 /* ============ 卡片 ============ */
 function postCard(p){
   return `
-  <div class="post-card" onclick="location.hash='#/post/${p.id}'">
+  <a class="post-card" href="#/post/${p.id}">
     <div class="post-top">
       <div class="post-icon" style="background:${p.badge}">${p.emoji}</div>
       <div class="post-meta"><span>📅 ${p.date}</span></div>
@@ -684,7 +685,7 @@ function postCard(p){
     <p>${p.excerpt}</p>
     <div>${p.tags.map((t,i)=>`<span class="tag ${p.tagStyle[i]||''}">${t}</span>`).join("")}</div>
     <div style="margin-top:14px"><span class="more">阅读全文 →</span></div>
-  </div>`;
+  </a>`;
 }
 
 function projectCard(pr){
@@ -696,13 +697,13 @@ function projectCard(pr){
   ];
   const i = PROJECTS.indexOf(pr);
   return `
-  <div class="project-card" onclick="location.hash='#/project/${pr.id}'">
+  <a class="project-card" href="#/project/${pr.id}">
     <div class="project-icon" style="background:${pr.color}">${icons[i]||icons[0]}</div>
     <h3>${pr.name}</h3>
     <p>${pr.desc}</p>
     <div class="stack">${pr.stack.map(s=>`<span>${s}</span>`).join("")}</div>
     <div style="margin-top:14px"><span class="more">查看详情 →</span></div>
-  </div>`;
+  </a>`;
 }
 
 function renderGallery(gallery){
