@@ -645,7 +645,7 @@ function renderPost(id){
       <div style="margin-top:14px">${post.tags.map((t,i)=>`<span class="tag ${post.tagStyle[i]||''}">${t}</span>`).join("")}</div>
     </div>
     <div class="article-body">${post.body.map(p=>`<p>${p}</p>`).join("")}
-      ${post.images&&post.images.length?`<div class="media-grid">${post.images.map(it=>`<figure class="media-fig"><img src="${it.src}" alt="${it.alt||""}" loading="lazy"/><figcaption>${it.caption||""}</figcaption></figure>`).join("")}</div>`:""}
+      ${post.images&&post.images.length?`<div class="media-grid">${post.images.map(it=>`<figure class="media-fig"><img src="${it.src}" alt="${it.alt||""}"/><figcaption>${it.caption||""}</figcaption></figure>`).join("")}</div>`:""}
     </div>
     <div class="article-foot">
       <div>${prev?`<a href="#/post/${prev.id}">← 上一篇</a>`:"<span></span>"}</div>
