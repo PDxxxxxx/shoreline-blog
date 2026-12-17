@@ -724,7 +724,7 @@ function renderVideos(videos){
       </div></div>`;
     }
     return `<div class="video-block"><div class="video-embed">
-      <video controls preload="metadata"${v.poster?` poster="${v.poster}"`:""}>
+      <video controls playsinline preload="metadata"${v.poster?` poster="${v.poster}"`:""}>
         <source src="${v.src}" type="video/mp4" />你的浏览器暂不支持视频播放。
       </video>
     </div></div>`;
@@ -771,6 +771,7 @@ function router(){
   else if(view==="post" && parts[1]) renderPost(parts[1]);
   else if(view==="project" && parts[1]) renderProject(parts[1]);
   else renderLost();
+  app.querySelectorAll("video").forEach(v=>{ v.load(); });
   window.scrollTo({top:0,behavior:"instant"});
   document.getElementById("navLinks").classList.remove("open");
 }
