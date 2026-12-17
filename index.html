@@ -832,8 +832,9 @@ document.getElementById("navToggle").addEventListener("click",()=>{
     if(px!==null){
       const vx=x-px, vy=y-py, speed=Math.hypot(vx,vy);
       if(speed>2){
-        const ang=Math.atan2(vy,vx)*180/Math.PI;
-        target=Math.max(-32,Math.min(32,ang+90));
+        let r=Math.atan2(vy,vx)*180/Math.PI+90;
+        while(r>180) r-=360; while(r<-180) r+=360;
+        target=Math.max(-32,Math.min(32,r));
       }
     }
     px=x; py=y;
