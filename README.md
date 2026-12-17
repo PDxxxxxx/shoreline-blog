@@ -34,9 +34,22 @@
 文章和项目都写在 `index.html` 底部 `<script>` 的 `POSTS`、`PROJECTS` 数组里：
 
 - `POSTS`：标题、日期、标签、摘要、正文段落
-- `PROJECTS`：名称、简介、技术栈标签
+- `PROJECTS`：名称、简介、正文段落 `body`、技术栈标签，以及项目详情里的图片 `gallery`、视频 `videos`、外链 `links`
 
-新增一篇文章，按数组格式补一条即可，无需任何构建工具。
+新增一篇文章或一个项目，按数组格式补一条即可，无需任何构建工具。
+
+### 项目详情里放图片和视频
+
+项目卡片点击进入详情页（`#/project/<id>`），每个项目支持两类素材：
+
+- **截图画廊 `gallery`**：把图片放到 `assets/projects/<项目名>/`，条目形如
+  `{ src:"assets/projects/g1/shot1.jpg", alt:"现场截图", caption:"建图与点位导航" }`
+- **演示视频 `videos`**：
+  - 本地视频：`{ kind:"video", src:"assets/projects/g1/demo.mp4", title:"演示视频" }`
+  - 外链嵌入（B 站 / YouTube 播放器地址）：`{ kind:"embed", src:"https://player.bilibili.com/player.html?bvid=…", title:"演示视频" }`
+- **外链按钮 `links`**：`{ label:"代码仓库", href:"https://github.com/…" }`
+
+注意：本地视频建议控制在 10MB 以内；文件过大时优先用外链嵌入或图床 / CDN，避免仓库和 Pages 体积膨胀。
 
 ## 优化建议（可选）
 
