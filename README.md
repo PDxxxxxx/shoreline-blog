@@ -12,20 +12,22 @@
 └── README.md
 ```
 
-## 部署到 GitHub Pages
+## 在线地址
 
-1. 新建一个仓库（建议 Public），把 `index.html`、`assets/`、`README.md` 推送到 `main` 分支根目录。
-2. 仓库 **Settings → Pages**：
-   - Source 选择 **Deploy from a branch**
-   - Branch 选择 `main`，目录 `/ (root)`，保存
-3. 等待一两分钟，访问：`https://<你的用户名>.github.io/<仓库名>/`
+- 仓库：https://github.com/PDxxxxxx/shoreline-blog
+- 站点：https://pdxxxxxx.github.io/shoreline-blog/
 
-## 上线前需要替换
+## 部署到 GitHub Pages（已完成）
 
-- [ ] 页脚 GitHub 链接：`index.html` 中 `https://github.com/PDxxxxxx` 换成真实地址
+1. 把 `index.html`、`assets/`、`README.md` 推送到 `main` 分支根目录。
+2. 仓库 **Settings → Pages**：Source 选 **Deploy from a branch**，Branch 选 `main`、目录 `/ (root)`。
+3. 等待首次构建完成后访问 Pages 地址。
+
+## 上线前可替换
+
 - [ ] 邮箱：`mailto:2762658079@qq.com` 保持或替换
-- [ ] 首屏插画：`index.html` 已使用本地 `assets/sea-illustration.jpg`，随仓库一起上传即可；若在本地预览之外的渠道打开出现裂图，再把 `<img src>` 换成内部托管地址
-- [ ] `index.html` 头部 `og:url`、`og:image` 补成自己的 Pages 绝对地址（可选）
+- [ ] 首屏插画：`index.html` 使用本地 `assets/sea-illustration.jpg`，随仓库一起上传即可
+- [ ] `index.html` 头部 `og:url`、`og:image` 补成 Pages 绝对地址（可选）
 
 ## 自定义内容
 
