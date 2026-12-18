@@ -217,8 +217,21 @@ section.block{padding:64px 0}
 .article-body pre{
   background:var(--ink);color:#E6F4F8;padding:18px 20px;border-radius:16px;overflow-x:auto;
   font-size:14px;line-height:1.7;margin:20px 0;font-family:Consolas,Menlo,monospace;
-  border:2px solid var(--sea-deep);
+  border:2px solid var(--sea-deep);white-space:pre;
 }
+.article-body h3{font-size:17.5px;color:var(--ink);margin:26px 0 8px}
+.article-body ul,.article-body ol{margin:14px 0 14px 4px;padding-left:24px}
+.article-body li{font-size:16px;line-height:1.75;margin:7px 0}
+.article-body code{background:#EAF2F6;color:#17607A;border-radius:6px;padding:2px 7px;font-size:13.5px;font-family:Consolas,Menlo,monospace}
+.article-body pre code{background:none;color:inherit;padding:0;font-size:inherit}
+.article-body table{width:100%;border-collapse:collapse;margin:22px 0;font-size:14.5px;background:#fff;border:2px solid var(--ink);border-radius:14px;overflow:hidden}
+.article-body th{background:var(--sea-deep);color:#fff;text-align:left;padding:11px 14px;font-weight:700}
+.article-body td{padding:11px 14px;border-top:1.5px solid #E2E8F0;vertical-align:top;line-height:1.6}
+.article-body tr:nth-child(even) td{background:#F7FAFC}
+.article-fig{margin:26px 0}
+.article-fig img{width:100%;height:auto;display:block;border:2.5px solid var(--ink);border-radius:18px;box-shadow:var(--shadow-sm);background:#F2F6F7}
+.article-fig figcaption{text-align:center;font-size:13.5px;color:var(--muted);margin-top:10px;line-height:1.6}
+.article-body blockquote{margin:20px 0;padding:14px 20px;border-left:5px solid var(--teal);background:#F1F8FA;border-radius:0 14px 14px 0;color:var(--sea-deep);font-size:15.5px;line-height:1.7}
 .article-foot{margin-top:36px;padding-top:24px;border-top:2.5px dashed var(--teal-2);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .article-foot a{color:var(--sea-deep);font-weight:700;font-size:14px}
 
@@ -359,6 +372,193 @@ footer{margin-top:30px;background:var(--ink);color:#DCEFF5;position:relative;ove
 <script>
 /* ============ 示例数据 ============ */
 const POSTS = [
+  {
+    id:"voice-agent-pipeline",
+    date:"2026-12-18",
+    tags:["Agent","语音交互","机器人"],
+    tagStyle:["coral","mint","sun"],
+    emoji:"🎙️", badge:"#FCE3DC",
+    title:"从一句话到机器人行动：文博导览机器人的语音 Agent 链路梳理",
+    excerpt:"用户只说一句“带我去三号展柜”，背后是 ASR、意图解析、Function Call、异步导航、状态确认、结果回传与 TTS 的完整闭环。按真实工程链路梳理每一层的边界、状态与坑。",
+    images:[],
+    body:[
+      "在导览机器人上，用户可能只说一句“带我去三号展柜”，但系统要完成的事情远不止把文字交给大模型：它需要听清楚用户说了什么，判断这是导航还是问答，确认地图和点位是否存在，提交一个异步运动任务，持续确认机器人是否真的到达，最后再用自然语言告诉用户结果。",
+      "因此，一个可用的机器人语音 Agent 更像一条受状态约束的执行链：",
+      {figure:{src:"assets/posts/voice-agent/pipeline.png", alt:"语音 Agent 端到端链路五层架构图", caption:"从麦克风到扬声器：感知、决策、网关、执行与状态输出五层，LLM 不直接掌握机器人底层控制权"}},
+      "这条链路中，LLM 负责理解和决策，但不应该直接拥有机器人底层控制权。工具网关、状态事件机、参数校验和超时恢复，才是把“不确定的模型输出”变成“可控的机器人行为”的关键。",
+
+      {h2:"一、ASR：把声音变成可处理的输入"},
+      {h3:"1. ASR 的输出不是最终事实"},
+      "ASR 将音频转换成文本，例如：",
+      {code:"用户原话：带我去牡丹纹方砖\nASR 输出：带我去牡丹文房砖"},
+      "对于普通聊天，这个差异可能不影响理解；但对于点位名称、文物名称和导航目标，它可能直接导致检索或点位匹配失败。因此 ASR 结果应被视为“带置信度的观测”，而不是绝对正确的字符串。建议保留以下信息：",
+      {code:`{
+  "text": "带我去牡丹文房砖",
+  "language": "zh-CN",
+  "confidence": 0.86,
+  "audio_id": "asr-20261217-001",
+  "started_at": "2026-12-17T16:00:01.120+08:00",
+  "ended_at": "2026-12-17T16:00:02.430+08:00"
+}`},
+      "后续的实体解析可以结合点位库、知识库和语义相似度进行候选匹配，但不要把每个错别字都硬编码成固定规则。更成熟的做法是：先生成候选项，再根据上下文、地图点位和置信度决定是否直接执行；不确定时向用户确认。",
+      {h3:"2. 连续对话要处理边界"},
+      "连续语音模式需要区分“用户还在说话”和“本句已经结束”。实际系统会遇到：",
+      {ul:["环境噪声导致误触发；","用户停顿较长但还没有说完；","TTS 播放期间用户打断；","ASR 返回空文本或只有语气词；","没有有效译文，却错误地结束连续会话。"]},
+      "因此，连续会话不应只由一个 `if text:` 判断控制，而应有明确的会话状态，例如 `LISTENING`、`PROCESSING`、`SPEAKING`、`INTERRUPTED` 和 `CLOSED`，并为每个状态定义超时、取消和恢复行为。",
+
+      {h2:"二、意图与 Function Call：先判断要做什么，再决定调用哪个工具"},
+      "语音 Agent 至少需要区分以下几类意图：",
+      {table:{head:["意图","示例","典型工具"],rows:[
+        ["导航","“带我去三号点”“去门口”","`navigate_to_point`"],
+        ["导览控制","“继续导览”“暂停讲解”","`pause_tour`、`resume_tour`"],
+        ["知识问答","“介绍一下人面纹玉琮”","`search_knowledge`"],
+        ["动作控制","“敬礼”“挥手”","`execute_motion`"],
+        ["点位播报","“只介绍二号点，不要导航”","`speak_waypoint`"],
+        ["系统状态","“现在在哪”“导航到哪了”","`get_robot_state`"],
+        ["翻译","“把这句话翻成俄语”","`translate_text`"]
+      ]}},
+      "意图解析的目标不是给每句话贴一个固定标签，而是生成一个可校验的执行请求：",
+      {code:`{
+  "intent": "navigate_to_point",
+  "arguments": {
+    "target_name": "三号点"
+  },
+  "requires_confirmation": false,
+  "confidence": 0.93
+}`},
+      "在 Function Call 模式下，模型只负责提出工具和参数，工具网关负责验证：工具是否存在、参数是否完整、目标点是否属于当前地图、是否有正在运行的互斥任务，以及调用者是否有权限执行。例如导航工具可以定义为：",
+      {code:`{
+  "name": "navigate_to_point",
+  "description": "提交一个地图中的导航目标，不代表机器人已经到达",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "map_id": {"type": "string"},
+      "point_id": {"type": "string"},
+      "point_name": {"type": "string"}
+    },
+    "required": ["map_id", "point_id"]
+  }
+}`},
+      "工具描述中必须明确“提交成功不等于到达”。否则模型很容易在收到接口 `success=true` 后直接说“已经到了”。",
+
+      {h2:"三、LLM 决策：模型负责推理，系统负责边界"},
+      "一个可靠的 Agent 不应该把所有判断都写成前置规则，也不应该把所有权限都交给模型。比较稳妥的分工是：",
+      {ul:["**LLM**：理解用户表达、识别隐含目标、决定是否需要知识库或工具、组织最终回复；","**工具网关**：校验参数、执行权限、并发互斥、超时和重试；","**业务状态机**：维护导航、导览、播报和动作的真实状态；","**传感器与机器人服务**：提供事实状态，不由模型猜测。"]},
+      "例如用户说“带我去门口”，LLM 可以把“门口”解析成目标名称，但不能凭记忆生成坐标。系统应先通过当前地图点位服务解析：",
+      {code:"自然语言目标 → 点位候选 → 当前地图匹配 → 唯一 point_id → 导航提交"},
+      "如果存在多个同名点位，或者当前地图没有“门口”，应进入确认流程，而不是选择一个看起来最接近的坐标。",
+
+      {h2:"四、工具执行：同步回执不等于任务完成"},
+      "这是机器人 Agent 和普通问答 Agent 最大的差异之一。",
+      {h3:"1. 导航是异步任务"},
+      "调用导航工具后，接口可能立即返回：",
+      {code:`{
+  "success": true,
+  "task_id": "nav-8f1c",
+  "status": "accepted"
+}`},
+      "这只能说明导航目标已经提交，不能说明机器人已经开始移动，更不能说明机器人已经到达。真实执行还要经历 `accepted → starting → active → arrived`，中途可能进入 `blocked / failed / cancelled / stale`。推荐把导航状态建模成显式状态机：",
+      {figure:{src:"assets/posts/voice-agent/state-machine.png", alt:"导航异步状态机：正常执行、异常分支与收尾路径", caption:"导航任务状态流转：提交、启动、运动、到达为主路径，超时、受阻、失败与取消进入恢复后回到空闲"}},
+      {h3:"2. 状态确认至少需要三类证据"},
+      "“到达”不能只依赖某一个字段。实际可以综合：",
+      {ol:["导航节点回执是否为成功；","机器人当前位姿与目标点的距离是否小于阈值；","速度是否持续接近零；","定位、里程计和地图是否仍然新鲜；","最近一段时间是否有有效运动进展。"]},
+      "只有这些条件在连续时间窗内满足，才把任务状态更新为 `ARRIVED`。否则应保持 `ACTIVE` 或进入恢复，而不是提前播报“已到达”。",
+      {h3:"3. 事件 ID 防止迟到结果污染新任务"},
+      "导航任务必须带唯一事件 ID：",
+      {code:`{
+  "task_id": "nav-8f1c",
+  "event_id": "evt-20261217-0042",
+  "target_point_id": "point-3",
+  "created_at": "2026-12-17T16:02:11.210+08:00"
+}`},
+      "当用户取消旧目标并发起新目标时，旧任务的延迟回执不能再改变当前状态。服务端处理回执前要检查：",
+      {code:"回执.task_id == 当前任务.task_id\n回执.event_id 属于当前任务事件序列\n回执时间没有超过任务失效窗口"},
+      "不满足条件的结果应记录为 `late_result_discarded`，只进入诊断日志，不得触发移动、播报或状态回退。",
+
+      {h2:"五、结果回传：不要把原始 JSON 直接念给用户"},
+      "工具执行后，需要把结构化结果交还给 LLM，让它根据当前会话和用户目标组织自然语言。比如导航工具返回：",
+      {code:`{
+  "status": "arrived",
+  "point_name": "三号展柜",
+  "distance_error_m": 0.18,
+  "knowledge_available": true
+}`},
+      "面向用户的回复可以是：",
+      {quote:"我已经到达三号展柜。这里有相关资料，需要我为你介绍吗？"},
+      "而不是：",
+      {quote:"status arrived，distance_error_m 0.18，knowledge_available true。"},
+      "对于 `accepted` 状态，回复应明确“已开始前往”或“目标已提交”，不能说“已经到达”。对于 `failed`、`blocked` 或 `no_fresh_odometry`，回复要说明当前事实和下一步建议，例如：",
+      {quote:"导航目标已经提交，但暂时没有收到新鲜里程计，机器人还没有确认开始移动。我先停止本次任务，确认定位后再试一次。"},
+
+      {h2:"六、上下文要拆成三层，而不是把所有数据都塞进 Prompt"},
+      "语音 Agent 的上下文建议拆成三部分：实时状态、对话历史和业务知识。三者的更新频率、保留时长和可信度都不同。",
+      {h3:"1. 实时状态上下文"},
+      "包含当前地图、机器人位姿、导航任务、定位状态、语音状态和硬件健康信息。它变化快，应该短小、结构化，并设置新鲜度：",
+      {code:`{
+  "map_id": "museum-main",
+  "pose": {"x": 4.21, "y": -1.08, "yaw": 1.57},
+  "navigation": {
+    "task_id": "nav-8f1c",
+    "status": "active",
+    "target_point": "point-3",
+    "updated_at": "2026-12-17T16:02:32.001+08:00"
+  },
+  "localization": {"status": "healthy", "age_ms": 86}
+}`},
+      "点云、完整路径和原始传感器消息不应直接放入 Prompt。模型只需要“当前导航状态”和必要的摘要；详细数据应留在工具服务中，按需查询。",
+      {h3:"2. 对话历史上下文"},
+      "对话历史用于理解代词和省略表达，例如：",
+      {code:"用户：带我去三号点。\n机器人：已经开始前往三号点。\n用户：到了吗？"},
+      "这里的“到了吗”需要结合当前导航状态，而不是只靠历史文本猜测。历史应采用滑动窗口或摘要机制，过长的历史会增加延迟并稀释当前任务。",
+      {h3:"3. 业务知识上下文"},
+      "文物资料、展厅说明、点位知识库属于相对稳定的业务知识。它不应全部常驻 Prompt，而应通过 RAG 工具按需检索。模型拿到检索结果后，要基于证据组织答案，并保留来源引用或内部证据 ID。三类上下文的职责可以概括为：",
+      {table:{head:["上下文","主要回答的问题","更新方式"],rows:[
+        ["实时状态","机器人现在在哪里、正在做什么","事件和状态订阅"],
+        ["对话历史","用户刚才说了什么、当前话题是什么","滑动窗口与摘要"],
+        ["业务知识","这个点位或文物有什么可验证资料","RAG 按需检索"]
+      ]}},
+      {figure:{src:"assets/posts/voice-agent/context-layers.png", alt:"实时状态、对话历史、业务知识三层上下文", caption:"三层上下文的内容、更新方式与保留策略：实时状态走订阅、对话历史走窗口摘要、业务知识走 RAG 检索"}},
+
+      {h2:"七、一次完整请求的时序"},
+      "以“带我去三号展柜”为例，完整过程可以拆成 13 步：",
+      {ol:["麦克风采集音频；","VAD 判断一句话结束；","ASR 输出文本和置信度；","意图解析识别为 `navigate_to_point`；","点位服务把“三号展柜”解析为 `point-3`；","LLM 生成 Function Call；","工具网关校验 `map_id`、`point_id` 和互斥任务；","导航服务返回 `task_id=nav-8f1c`、`status=accepted`；","Agent 回复“已开始前往三号展柜”；","状态事件机持续读取定位、速度和导航状态；","到达判定通过后生成 `arrived` 事件；","LLM 根据点位知识库决定询问用户是否需要介绍；","TTS 播报最终自然语言。"]},
+      {figure:{src:"assets/posts/voice-agent/sequence.png", alt:"“带我去三号展柜”完整请求时序，突出 accepted 到 arrived 的异步间隔", caption:"13 步时序分为接入、决策、异步执行、收尾四段；第 9 步与第 12 步之间可能相隔几十秒，不能占用一次同步 HTTP 请求"}},
+      "第 9 步和第 12 步之间可能相隔几十秒甚至更久，因此导航任务不能占用一次同步 HTTP 请求等待到底。它应由后台任务、事件流或 WebSocket 状态通道驱动，前端和语音 Agent 都订阅同一份权威状态。",
+
+      {h2:"八、延迟和可靠性怎么一起优化"},
+      {h3:"1. 统计分阶段延迟"},
+      "不要只看“用户说完到机器人开口”的总时间。至少记录：",
+      {code:"audio_end → ASR_final\nASR_final → intent_ready\nintent_ready → tool_called\ntool_called → tool_ack\ntool_ack → state_confirmed\nstate_confirmed → TTS_first_byte\nTTS_first_byte → audio_played"},
+      "只有拆开后，才能判断瓶颈在 ASR、模型首 token、工具网络、导航状态确认还是 TTS 首包。",
+      {figure:{src:"assets/posts/voice-agent/latency.png", alt:"语音链路分阶段延迟指标与分级超时策略", caption:"把端到端延迟拆成可归因的指标链，并对短请求与长导航任务设置不同超时"}},
+      {h3:"2. 用异步会话和取消机制避免请求堆积"},
+      "每个语音会话要有自己的请求 ID、超时和取消信号。用户打断时，应取消尚未完成的 LLM、TTS 或翻译请求，并让旧请求的迟到结果失效。网络断开重连时，不要把所有旧请求重新发送，否则会出现重复导航或重复播报。",
+      {h3:"3. 对不同任务设置不同超时"},
+      "ASR、LLM、TTS 是短请求；导航是长任务。不能给它们套一个统一的 10 秒超时。更合理的是：",
+      {ul:["**ASR**：等待最终文本的短超时；","**LLM**：首 token 和整体响应分别计时；","**工具提交**：短超时，返回 `accepted` 即结束提交请求；","**导航状态**：由事件机持续监视，使用启动超时、无进展超时和到达确认窗口。"]},
+
+      {h2:"九、常见错误与排查方法"},
+      {h3:"“机器人答应了，但没有调用导航工具”"},
+      "先确认 Function Call 是否真正从模型返回，再检查工具解析器、工具名称和参数校验；不要只修改提示词。若模型能力、服务端 parser 或兼容层不支持工具调用，必须在运行日志中区分“模型没有发起调用”和“调用发起但工具失败”。",
+      {h3:"“导航接口返回成功，但机器人不动”"},
+      "检查 `accepted` 是否被误当成 `active`，运动桥是否收到目标，定位和里程计是否新鲜，旧任务是否仍持有互斥锁，以及是否有迟到的取消事件覆盖了新任务。",
+      {h3:"“到点后页面状态变了，但没有主动播报”"},
+      "检查 `arrived` 事件是否进入语音会话；确认是否只更新了数据库而没有触发 Agent 事件；还要区分“到达后询问是否介绍”和“直接播放固定讲解”两种产品策略。",
+      {h3:"“连续对话自己断掉”"},
+      "查看是否把空 ASR、低置信度文本或一次无效翻译当作会话结束。应允许有限次重试，并把“没有获得有效译文”与“用户明确结束会话”分开处理。",
+
+      {h2:"十、评测：不只测模型回答得像不像"},
+      "语音 Agent 的评测要覆盖整条链路：",
+      {ol:["**ASR**：词错误率、点位名和文物名的实体识别准确率；","**意图与参数**：意图准确率、Function Call 触发率、参数完整率；","**工具执行**：提交成功率、超时率、重复调用率、迟到结果丢弃率；","**导航状态**：到达确认准确率、假到达率、无进展恢复成功率；","**知识问答**：检索命中率、引用覆盖率、忠实度和拒答正确率；","**语音体验**：端到端首响延迟、打断响应时间、TTS 播放失败率；","**真机安全**：取消目标后是否停止、定位失效时是否拒绝导航、旧事件是否不会重新驱动机器人。"]},
+      "测试数据要包含正常、歧义、噪声、网络中断、工具失败和重复操作，而不是只录几句顺利的演示语音。每次测试保留 ASR 文本、模型请求、工具参数、事件 ID、状态变化和最终播报，才能在问题出现后回放整条链路。",
+
+      {h2:"结语：Agent 的核心是可控的执行闭环"},
+      "机器人语音 Agent 的价值不在于让模型说出一段听起来聪明的话，而在于把自然语言稳定地转换成可验证、可取消、可恢复的现实动作。一条成熟的链路应满足：",
+      {code:"听到什么 —— 有证据\n决定做什么 —— 可解释\n调用什么工具 —— 可校验\n机器人做到了什么 —— 有状态确认\n告诉用户什么 —— 基于事实组织"},
+      "ASR、LLM 和 TTS 可以替换，地图、导航和知识库也会不断演进，但“状态管理、事件关联、工具边界和失败恢复”始终是具身 Agent 的基础。只有把这些工程机制建立起来，语音 Agent 才不只是一个会聊天的界面，而是一个能够安全地理解环境、调用能力并完成任务的机器人系统。"
+    ]
+  },
   {
     id:"spec-kit-notes",
     date:"2026-12-18",
@@ -650,6 +850,31 @@ function renderArticles(){
   </section>`;
 }
 
+function escHtml(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function inlineFmt(s){
+  let h=escHtml(s);
+  h=h.replace(/`([^`]+)`/g,(m,c)=>`<code>${c}</code>`);
+  h=h.replace(/\*\*([^*]+)\*\*/g,(m,c)=>`<strong>${c}</strong>`);
+  return h;
+}
+function renderBlocks(blocks){
+  return (blocks||[]).map(b=>{
+    if(typeof b==="string") return `<p>${inlineFmt(b)}</p>`;
+    if(b.h2) return `<h2>${inlineFmt(b.h2)}</h2>`;
+    if(b.h3) return `<h3>${inlineFmt(b.h3)}</h3>`;
+    if(b.ul) return `<ul>${b.ul.map(x=>`<li>${inlineFmt(x)}</li>`).join("")}</ul>`;
+    if(b.ol) return `<ol>${b.ol.map(x=>`<li>${inlineFmt(x)}</li>`).join("")}</ol>`;
+    if(b.code) return `<pre><code>${escHtml(b.code)}</code></pre>`;
+    if(b.quote) return `<blockquote>${inlineFmt(b.quote)}</blockquote>`;
+    if(b.figure) return `<figure class="article-fig"><img src="${b.figure.src}" alt="${escHtml(b.figure.alt||"")}" loading="lazy"/><figcaption>${inlineFmt(b.figure.caption||"")}</figcaption></figure>`;
+    if(b.table){
+      const t=b.table;
+      return `<table><thead><tr>${t.head.map(h=>`<th>${inlineFmt(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map(c=>`<td>${inlineFmt(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    }
+    return "";
+  }).join("");
+}
+
 function renderPost(id){
   const idx = POSTS.findIndex(p=>p.id===id);
   if(idx<0) return renderLost();
@@ -664,7 +889,7 @@ function renderPost(id){
       <p class="lead">${post.excerpt}</p>
       <div style="margin-top:14px">${post.tags.map((t,i)=>`<span class="tag ${post.tagStyle[i]||''}">${t}</span>`).join("")}</div>
     </div>
-    <div class="article-body">${post.body.map(p=>`<p>${p}</p>`).join("")}
+    <div class="article-body">${renderBlocks(post.body)}
       ${post.images&&post.images.length?`<div class="media-grid${post.images.length===1?" single":""}">${post.images.map(it=>`<figure class="media-fig"><img src="${it.src}" alt="${it.alt||""}"/><figcaption>${it.caption||""}</figcaption></figure>`).join("")}</div>`:""}
     </div>
     <div class="article-foot">
