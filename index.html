@@ -190,7 +190,7 @@ section.block{padding:64px 0}
 .media-grid{display:grid;grid-template-columns:1fr;gap:20px;margin:26px 0}
 .media-grid.single{grid-template-columns:1fr}
 .media-fig{background:#fff;border:2.5px solid var(--ink);border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm)}
-.media-fig img{width:100%;height:auto;display:block;background:#F2F6F7}
+.media-fig img{width:100%;height:auto;display:block;background:#F2F6F7;cursor:zoom-in}
 .media-fig figcaption{padding:12px 16px;font-size:14px;color:var(--muted)}
 .video-block{margin:26px 0}
 .video-embed{position:relative;aspect-ratio:16/9;border:2.5px solid var(--ink);border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm);background:var(--ink)}
@@ -228,9 +228,12 @@ section.block{padding:64px 0}
 .article-body th{background:var(--sea-deep);color:#fff;text-align:left;padding:11px 14px;font-weight:700}
 .article-body td{padding:11px 14px;border-top:1.5px solid #E2E8F0;vertical-align:top;line-height:1.6}
 .article-body tr:nth-child(even) td{background:#F7FAFC}
-.article-fig{margin:26px 0}
-.article-fig img{width:100%;height:auto;display:block;border:2.5px solid var(--ink);border-radius:18px;box-shadow:var(--shadow-sm);background:#F2F6F7}
+.article-fig{margin:26px -36px}
+.article-fig img{width:100%;height:auto;display:block;border:2.5px solid var(--ink);border-radius:18px;box-shadow:var(--shadow-sm);background:#F2F6F7;cursor:zoom-in}
 .article-fig figcaption{text-align:center;font-size:13.5px;color:var(--muted);margin-top:10px;line-height:1.6}
+.lightbox{position:fixed;inset:0;z-index:200;background:rgba(20,35,44,.9);display:none;align-items:center;justify-content:center;padding:28px;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox img{max-width:94vw;max-height:90vh;object-fit:contain;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
 .article-body blockquote{margin:20px 0;padding:14px 20px;border-left:5px solid var(--teal);background:#F1F8FA;border-radius:0 14px 14px 0;color:var(--sea-deep);font-size:15.5px;line-height:1.7}
 .article-foot{margin-top:36px;padding-top:24px;border-top:2.5px dashed var(--teal-2);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .article-foot a{color:var(--sea-deep);font-weight:700;font-size:14px}
@@ -307,6 +310,7 @@ footer{margin-top:30px;background:var(--ink);color:#DCEFF5;position:relative;ove
   .nav-links.open{display:flex}
   .nav-toggle{display:block}
   .grid-posts,.grid-projects,.about-grid,.media-grid{grid-template-columns:1fr}
+  .article-fig{margin:26px 0}
 }
 </style>
 </head>
@@ -866,7 +870,7 @@ function renderBlocks(blocks){
     if(b.ol) return `<ol>${b.ol.map(x=>`<li>${inlineFmt(x)}</li>`).join("")}</ol>`;
     if(b.code) return `<pre><code>${escHtml(b.code)}</code></pre>`;
     if(b.quote) return `<blockquote>${inlineFmt(b.quote)}</blockquote>`;
-    if(b.figure) return `<figure class="article-fig"><img src="${b.figure.src}" alt="${escHtml(b.figure.alt||"")}" loading="lazy"/><figcaption>${inlineFmt(b.figure.caption||"")}</figcaption></figure>`;
+    if(b.figure) return `<figure class="article-fig"><img src="${b.figure.src}" alt="${escHtml(b.figure.alt||"")}"/><figcaption>${inlineFmt(b.figure.caption||"")}</figcaption></figure>`;
     if(b.table){
       const t=b.table;
       return `<table><thead><tr>${t.head.map(h=>`<th>${inlineFmt(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map(c=>`<td>${inlineFmt(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
@@ -1108,6 +1112,25 @@ document.addEventListener("click",e=>{
   frame.appendChild(rip);
   rip.addEventListener("animationend",()=>rip.remove());
 });
+
+/* ============ 图片点击放大 ============ */
+(function(){
+  const lb=document.createElement("div");
+  lb.className="lightbox";
+  lb.innerHTML='<img alt="">';
+  const lbImg=lb.querySelector("img");
+  document.body.appendChild(lb);
+  const close=()=>lb.classList.remove("open");
+  lb.addEventListener("click",close);
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape") close(); });
+  document.addEventListener("click",e=>{
+    const im=e.target.closest && e.target.closest(".article-fig img, .media-fig img");
+    if(!im) return;
+    lbImg.src=im.src;
+    lbImg.alt=im.alt||"";
+    lb.classList.add("open");
+  });
+})();
 
 window.addEventListener("hashchange",router);
 window.addEventListener("DOMContentLoaded",router);
